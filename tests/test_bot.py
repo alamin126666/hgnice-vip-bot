@@ -1,12 +1,14 @@
+import json
 import sys
 import time
 import unittest
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from bot import VIPBot
+from bot import VIPBot, start_health_server
 from config import ADMIN_CMD
 from firebase_store import MemoryStore
 from hg import AuthError
@@ -328,6 +330,24 @@ class TestVIPBot(unittest.TestCase):
         self.bot.dispatch(msg_update(self.owner_id, BTN_ADMIN_LOGOUT))
         self.assertIsNone(self.store.get_hg_account())
         self.assertFalse(self.bot.session.is_logged_in())
+
+    def test_health_server_for_render_and_cron_job(self):
+        state = {"status": "ok", "bot": "@testbot"}
+        srv = start_health_server(0, state)
+        try:
+            port = srv.server_address[1]
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                body = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(body["status"], "ok")
+                self.assertEqual(body["bot"], "@testbot")
+
+            req_head = urllib.request.Request(f"http://127.0.0.1:{port}/", method="HEAD")
+            with urllib.request.urlopen(req_head, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

@@ -41,6 +41,16 @@ Telegram VIP auto-verification bot with Firebase Realtime Database persistence a
    -1001234567890 | https://t.me/+YourInviteLink
    ```
 
+## Deploy on Render (24/7 Free with cron-job.org)
+
+1. Push this repo to GitHub (`render.yaml` and `Procfile` are already included).
+2. In **Render Dashboard -> New -> Web Service** (Free plan), connect the repository:
+   - Build Command: `pip install -r requirements.txt`
+   - Start Command: `python bot.py`
+   - Health Check Path: `/health`
+3. Add the 4 **Environment Variables** (`BOT_TOKEN`, `OWNER_ID`, `FIREBASE_DB_URL`, `FIREBASE_CREDENTIALS`).
+4. Copy your Render service URL (e.g. `https://hgnice-vip-bot.onrender.com`) and create a free job on **cron-job.org** to ping `https://hgnice-vip-bot.onrender.com/health` every **5 minutes** (GET or HEAD) so Render stays awake 24/7.
+
 ## Deploy on Railway
 
 1. Push this folder to a GitHub repository (keep `config.json` and `firebase-key.json` out of Git — `.gitignore` already excludes them).

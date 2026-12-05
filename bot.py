@@ -16,6 +16,9 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
 import re
 import sys
 import threading
@@ -993,9 +996,57 @@ class VIPBot:
 
 
 # --------------------------------------------------------------------------
+# HTTP Health Server (Render Web Service + cron-job.org keep-alive)
+# --------------------------------------------------------------------------
+def start_health_server(port: int, status_ref: dict | None = None) -> ThreadingHTTPServer:
+    """Run a tiny HTTP server on $PORT for Render health checks & cron pings."""
+    state = status_ref if status_ref is not None else {"status": "starting"}
+
+    class HealthHandler(BaseHTTPRequestHandler):
+        def _send_ok(self, send_body: bool) -> None:
+            payload = json.dumps(state).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            if send_body:
+                self.wfile.write(payload)
+
+        def do_GET(self) -> None:
+            if self.path.split("?", 1)[0] in ("/", "/health", "/ping"):
+                self._send_ok(send_body=True)
+            else:
+                self.send_response(404)
+                self.end_headers()
+
+        def do_HEAD(self) -> None:
+            if self.path.split("?", 1)[0] in ("/", "/health", "/ping"):
+                self._send_ok(send_body=False)
+            else:
+                self.send_response(404)
+                self.end_headers()
+
+        def log_message(self, fmt, *args) -> None:
+            # Suppress per-ping stdout spam from cron-job.org / Render probes.
+            return
+
+    server = ThreadingHTTPServer(("0.0.0.0", port), HealthHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server
+
+
+# --------------------------------------------------------------------------
 # Boot & Long Polling
 # --------------------------------------------------------------------------
 def boot() -> None:
+    health_state = {"status": "starting", "bot": "", "session": "initializing"}
+    port_raw = os.environ.get("PORT", "").strip()
+    if port_raw.isdigit():
+        port = int(port_raw)
+        start_health_server(port, health_state)
+        log(f"health server listening on 0.0.0.0:{port}")
+
     cfg = load_config()
     if not cfg["bot_token"] or not cfg["owner_id"]:
         print(
@@ -1017,6 +1068,12 @@ def boot() -> None:
     restored = bot.session.ensure_session(notify_auto_relogin=False)
 
     username = me["result"].get("username", "bot")
+    health_state.update({
+        "status": "ok",
+        "bot": f"@{username}",
+        "session": "restored" if restored else "not_logged_in",
+    })
+
     print("\n  HGNICE9 VIP BOT")
     print(f"  bot      : @{username}")
     print(f"  owner id : {cfg['owner_id']}")
