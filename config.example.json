@@ -1,0 +1,6 @@
+{
+  "bot_token": "YOUR_TELEGRAM_BOT_TOKEN",
+  "owner_id": 123456789,
+  "firebase_db_url": "https://your-project-default-rtdb.firebaseio.com",
+  "firebase_credentials": "firebase-key.json"
+}

@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+config.json
+firebase-key.json
+*-firebase-adminsdk-*.json
+.DS_Store
